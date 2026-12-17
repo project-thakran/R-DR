@@ -1,0 +1,1590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Receipt DR Reporting Portal | SLF Discrepancy Tracking</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          boxShadow: {
+            soft: '0 2px 12px -2px rgba(15, 23, 42, 0.06), 0 1px 4px -1px rgba(15, 23, 42, 0.04)',
+            card: '0 4px 20px -4px rgba(15, 23, 42, 0.08)'
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Smooth fade-in for modals and toasts */
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in { animation: fadeSlideIn 0.22s ease-out forwards; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none"></div>
+
+  <!-- Top Enterprise Header -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <!-- Brand / Title -->
+      <div class="flex items-center gap-3.5">
+        <div class="h-11 w-11 rounded-xl bg-gradient-to-br from-indigo-600 to-slate-800 flex items-center justify-center shadow-sm shrink-0">
+          <!-- Clipboard Check SVG -->
+          <svg class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900 leading-tight">
+            Receipt DR Reporting Portal
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-500 font-medium">
+            Stores &amp; Line Feed (SLF) Discrepancy Tracking
+          </p>
+        </div>
+      </div>
+
+      <!-- Status Pills & Quick Action -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <!-- 10-Day Rolling Storage Indicator Pill -->
+        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 shadow-xs">
+          <span class="relative flex h-2 w-2">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+          </span>
+          10-Day Rolling Storage Active
+        </span>
+
+        <!-- Current Date Badge -->
+        <span id="header-date-badge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+          <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+          <span id="current-date-text">--</span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- KPI Summary Strip (5 Cards) -->
+    <section aria-label="KPI Summary" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <!-- 1. Selected Day / Today's Cases (with inline date picker) -->
+      <div class="bg-white rounded-2xl border border-indigo-200/80 shadow-soft p-4 flex flex-col justify-between relative overflow-hidden group hover:border-indigo-300 transition">
+        <div class="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-indigo-500 to-indigo-600"></div>
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-indigo-600">Selected Day Cases</p>
+            <div id="kpi-day-count" class="text-3xl font-extrabold text-slate-900 mt-1 tabular-nums">0</div>
+          </div>
+          <div class="p-2 rounded-xl bg-indigo-50 text-indigo-600">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+          </div>
+        </div>
+        <!-- Inline Date Picker inside Card -->
+        <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center gap-2">
+          <label for="kpi-date-picker" class="sr-only">Check specific date</label>
+          <input
+            type="date"
+            id="kpi-date-picker"
+            class="w-full text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition cursor-pointer"
+            title="Select a date within the last 10 days"
+          />
+        </div>
+      </div>
+
+      <!-- 2. Total Cases (10 Days) -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-soft p-4 flex flex-col justify-between relative overflow-hidden hover:border-slate-300 transition">
+        <div class="absolute top-0 inset-x-0 h-1 bg-slate-700"></div>
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Cases (10 Days)</p>
+            <div id="kpi-total-count" class="text-3xl font-extrabold text-slate-900 mt-1 tabular-nums">0</div>
+          </div>
+          <div class="p-2 rounded-xl bg-slate-100 text-slate-700">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+            </svg>
+          </div>
+        </div>
+        <p id="kpi-range-subtext" class="mt-3 pt-2.5 border-t border-slate-100 text-xs text-slate-500 font-medium truncate">
+          Rolling 10-day window
+        </p>
+      </div>
+
+      <!-- 3. Open Cases (Amber/Orange Accent) -->
+      <div class="bg-white rounded-2xl border border-amber-200/80 shadow-soft p-4 flex flex-col justify-between relative overflow-hidden hover:border-amber-300 transition">
+        <div class="absolute top-0 inset-x-0 h-1 bg-amber-500"></div>
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-amber-600">Open Cases</p>
+            <div id="kpi-open-count" class="text-3xl font-extrabold text-slate-900 mt-1 tabular-nums">0</div>
+          </div>
+          <div class="p-2 rounded-xl bg-amber-50 text-amber-600">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+        </div>
+        <p class="mt-3 pt-2.5 border-t border-slate-100 text-xs text-amber-700 font-medium flex items-center justify-between">
+          <span>Pending Action</span>
+          <span id="kpi-open-pct" class="font-bold">0%</span>
+        </p>
+      </div>
+
+      <!-- 4. Closed Cases (Emerald/Green Accent) -->
+      <div class="bg-white rounded-2xl border border-emerald-200/80 shadow-soft p-4 flex flex-col justify-between relative overflow-hidden hover:border-emerald-300 transition">
+        <div class="absolute top-0 inset-x-0 h-1 bg-emerald-500"></div>
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-emerald-600">Closed Cases</p>
+            <div id="kpi-closed-count" class="text-3xl font-extrabold text-slate-900 mt-1 tabular-nums">0</div>
+          </div>
+          <div class="p-2 rounded-xl bg-emerald-50 text-emerald-600">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+        </div>
+        <p class="mt-3 pt-2.5 border-t border-slate-100 text-xs text-emerald-700 font-medium flex items-center justify-between">
+          <span>Resolved</span>
+          <span id="kpi-closed-pct" class="font-bold">0%</span>
+        </p>
+      </div>
+
+      <!-- 5. Total Discrepancy Qty (Rose/Indigo Accent) -->
+      <div class="bg-white rounded-2xl border border-rose-200/80 shadow-soft p-4 flex flex-col justify-between relative overflow-hidden hover:border-rose-300 transition">
+        <div class="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-rose-500 to-indigo-500"></div>
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-rose-600">Discrepancy Qty</p>
+            <div id="kpi-diff-qty" class="text-3xl font-extrabold text-slate-900 mt-1 tabular-nums">0</div>
+          </div>
+          <div class="p-2 rounded-xl bg-rose-50 text-rose-600">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
+            </svg>
+          </div>
+        </div>
+        <p id="kpi-diff-subtext" class="mt-3 pt-2.5 border-t border-slate-100 text-xs text-slate-500 font-medium flex items-center justify-between">
+          <span>Abs. Variance</span>
+          <span id="kpi-net-diff" class="font-bold text-slate-700">Net: 0</span>
+        </p>
+      </div>
+    </section>
+
+    <!-- Primary Navigation Tabs -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-200 pb-3">
+      <div class="inline-flex bg-slate-200/70 p-1 rounded-xl w-full sm:w-auto">
+        <button
+          id="tab-records-btn"
+          type="button"
+          class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition bg-white text-indigo-700 shadow-xs"
+        >
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+          Records Dashboard
+          <span id="tab-badge-count" class="px-1.5 py-0.5 text-[11px] rounded-full bg-indigo-100 text-indigo-700 font-bold">0</span>
+        </button>
+        <button
+          id="tab-form-btn"
+          type="button"
+          class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition text-slate-600 hover:text-slate-900"
+        >
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          <span id="tab-form-label">Log New DR Case</span>
+        </button>
+      </div>
+
+      <!-- Right-side Export Button -->
+      <div class="flex items-center gap-2">
+        <button
+          id="btn-export-csv"
+          type="button"
+          class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white shadow-sm transition cursor-pointer w-full sm:w-auto"
+        >
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          Export CSV / Excel
+        </button>
+      </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- VIEW 1: RECORDS DASHBOARD TABLE                              -->
+    <!-- ============================================================ -->
+    <section id="view-records" class="space-y-4">
+      <!-- Filter & Search Toolbar Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-soft p-4 space-y-3">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+          <!-- Search Bar -->
+          <div class="md:col-span-5 relative">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <input
+              type="text"
+              id="filter-search"
+              placeholder="Search PCS, Invoice, Vendor, Part No, Officer, Vehicle, LR..."
+              class="w-full pl-10 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition"
+            />
+          </div>
+
+          <!-- Date Filter -->
+          <div class="md:col-span-2">
+            <select id="filter-date" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition cursor-pointer">
+              <option value="ALL">All 10 Days</option>
+              <!-- Populated dynamically -->
+            </select>
+          </div>
+
+          <!-- Status Filter -->
+          <div class="md:col-span-2">
+            <select id="filter-status" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition cursor-pointer">
+              <option value="ALL">Status: All</option>
+              <option value="Open">Open Only</option>
+              <option value="Close">Closed Only</option>
+            </select>
+          </div>
+
+          <!-- Discrepancy Type Filter -->
+          <div class="md:col-span-3 flex items-center gap-2">
+            <select id="filter-type" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition cursor-pointer">
+              <option value="ALL">All Discrepancy Types</option>
+              <option value="Short">Short</option>
+              <option value="Excess">Excess</option>
+              <option value="Damage">Damage</option>
+              <option value="Rusty">Rusty</option>
+              <option value="Wrong Part">Wrong Part</option>
+              <option value="Mix-up">Mix-up</option>
+              <option value="Documentation">Documentation</option>
+              <option value="Other">Other</option>
+            </select>
+            <button
+              id="btn-reset-filters"
+              type="button"
+              title="Reset Filters"
+              class="p-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 transition shrink-0"
+            >
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Subtle Retention Status & Utility Bar -->
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2.5 border-t border-slate-100 text-xs text-slate-500">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center gap-1 font-medium text-slate-600">
+              <svg class="w-3.5 h-3.5 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              Active 10-Day Window: <strong id="toolbar-date-range" class="text-slate-800">--</strong>
+            </span>
+            <span class="text-slate-300">•</span>
+            <span>Showing <strong id="toolbar-visible-count" class="text-slate-800">0</strong> of <strong id="toolbar-total-count" class="text-slate-800">0</strong> retained records</span>
+          </div>
+          <div class="flex items-center gap-3">
+            <button id="btn-seed-sample" type="button" class="text-indigo-600 hover:text-indigo-800 font-semibold hover:underline cursor-pointer">
+              Seed Sample Data
+            </button>
+            <span class="text-slate-300">|</span>
+            <button id="btn-clear-all" type="button" class="text-rose-600 hover:text-rose-800 font-semibold hover:underline cursor-pointer">
+              Clear All
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Responsive Data Table Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-soft overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-50/90 text-xs font-semibold uppercase tracking-wider text-slate-500">
+              <tr>
+                <th scope="col" class="px-4 py-3.5 text-left whitespace-nowrap">Recorded / PCS</th>
+                <th scope="col" class="px-4 py-3.5 text-left whitespace-nowrap">Captured By</th>
+                <th scope="col" class="px-4 py-3.5 text-left whitespace-nowrap">Vendor &amp; Invoice</th>
+                <th scope="col" class="px-4 py-3.5 text-left whitespace-nowrap">Part Details</th>
+                <th scope="col" class="px-4 py-3.5 text-right whitespace-nowrap">Inv / OK Qty</th>
+                <th scope="col" class="px-4 py-3.5 text-center whitespace-nowrap">Diff Qty</th>
+                <th scope="col" class="px-4 py-3.5 text-left whitespace-nowrap">Discrepancy</th>
+                <th scope="col" class="px-4 py-3.5 text-center whitespace-nowrap">Status</th>
+                <th scope="col" class="px-4 py-3.5 text-right whitespace-nowrap">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="records-tbody" class="divide-y divide-slate-100 bg-white">
+              <!-- Rows injected safely by JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="hidden py-16 px-6 text-center">
+          <div class="mx-auto h-14 w-14 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400 mb-3">
+            <svg class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
+            </svg>
+          </div>
+          <h3 class="text-base font-semibold text-slate-800">No discrepancy records found</h3>
+          <p class="text-sm text-slate-500 mt-1 max-w-sm mx-auto">
+            Try adjusting your search or filters, log a new DR case, or load realistic sample data.
+          </p>
+          <div class="mt-5 flex items-center justify-center gap-3">
+            <button id="empty-add-btn" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition cursor-pointer">
+              + Log New DR Case
+            </button>
+            <button id="empty-seed-btn" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">
+              Load Sample Data
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- VIEW 2: LOG / EDIT DR CASE FORM (ALL 18 FIELDS)              -->
+    <!-- ============================================================ -->
+    <section id="view-form" class="hidden">
+      <form id="dr-form" class="bg-white rounded-2xl border border-slate-200 shadow-card overflow-hidden animate-fade-in">
+        <!-- Form Header -->
+        <div class="px-6 py-4 bg-gradient-to-r from-slate-900 to-indigo-900 text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 id="form-heading" class="text-base sm:text-lg font-bold tracking-tight">Log New Receipt Discrepancy Case</h2>
+            <p class="text-xs text-indigo-200">Complete all required fields marked with <span class="text-rose-300 font-bold">*</span>. Records are stored in the 10-day rolling log.</p>
+          </div>
+          <span id="edit-mode-badge" class="hidden inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-amber-400 text-slate-900">
+            Editing Record
+          </span>
+        </div>
+
+        <input type="hidden" id="edit-record-id" value="" />
+
+        <div class="p-6 space-y-8">
+          <!-- Section A: Capture & Header Info -->
+          <div>
+            <div class="flex items-center gap-2.5 pb-2.5 mb-4 border-b border-slate-200">
+              <span class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center">A</span>
+              <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Capture &amp; Header Info</h3>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div>
+                <label for="f-capturedBy" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  1. Captured By (Name / Token No) <span class="text-rose-500">*</span>
+                </label>
+                <input id="f-capturedBy" type="text" required placeholder="e.g., R. Sharma / T-4082" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition" />
+              </div>
+              <div>
+                <label for="f-pcsNumber" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  2. PCS Number <span class="text-rose-500">*</span>
+                </label>
+                <input id="f-pcsNumber" type="text" required placeholder="e.g., PCS-2026-0841" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition" />
+              </div>
+              <div>
+                <label for="f-vendorName" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  3. Vendor Name <span class="text-rose-500">*</span>
+                </label>
+                <input id="f-vendorName" type="text" required placeholder="e.g., Bharat Forge Components" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition" />
+              </div>
+              <div>
+                <label for="f-status" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  18. Status <span class="text-rose-500">*</span>
+                </label>
+                <select id="f-status" required class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition cursor-pointer">
+                  <option value="Open">Open</option>
+                  <option value="Close">Close</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section B: Invoice & Part Details -->
+          <div>
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-2.5 mb-4 border-b border-slate-200">
+              <div class="flex items-center gap-2.5">
+                <span class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center">B</span>
+                <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Invoice &amp; Part Details</h3>
+              </div>
+              <label class="inline-flex items-center gap-2 text-xs font-semibold text-indigo-700 bg-indigo-50 px-3 py-1.5 rounded-lg border border-indigo-200/70 cursor-pointer hover:bg-indigo-100/70 transition select-none">
+                <input type="checkbox" id="chk-same-part" class="rounded border-indigo-300 text-indigo-600 focus:ring-indigo-500" />
+                Same as Invoice Part (auto-copy)
+              </label>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div>
+                <label for="f-invoiceNumber" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  4. Invoice Number <span class="text-rose-500">*</span>
+                </label>
+                <input id="f-invoiceNumber" type="text" required placeholder="e.g., INV-99421" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition" />
+              </div>
+              <div>
+                <label for="f-invoiceDate" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  5. Invoice Date <span class="text-rose-500">*</span>
+                </label>
+                <input id="f-invoiceDate" type="date" required class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition" />
+              </div>
+              <div class="hidden lg:block"></div>
+
+              <div>
+                <label for="f-invoicePartNumber" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  6. Invoice Part Number <span class="text-rose-500">*</span>
+                </label>
+                <input id="f-invoicePartNumber" type="text" required placeholder="e.g., PN-8820-AX" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition" />
+              </div>
+              <div>
+                <label for="f-invoicePartName" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  8. Invoice Part Name <span class="text-rose-500">*</span>
+                </label>
+                <input id="f-invoicePartName" type="text" required placeholder="e.g., Steering Knuckle LH" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition" />
+              </div>
+              <div class="hidden lg:block"></div>
+
+              <div>
+                <label for="f-receivedPartNumber" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  7. Received Part Number <span class="text-rose-500">*</span>
+                </label>
+                <input id="f-receivedPartNumber" type="text" required placeholder="e.g., PN-8820-AX" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition" />
+              </div>
+              <div>
+                <label for="f-receivedPartName" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  9. Received Part Name <span class="text-rose-500">*</span>
+                </label>
+                <input id="f-receivedPartName" type="text" required placeholder="e.g., Steering Knuckle LH" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Section C: Quantities & Discrepancy -->
+          <div>
+            <div class="flex items-center gap-2.5 pb-2.5 mb-4 border-b border-slate-200">
+              <span class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center">C</span>
+              <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Quantities &amp; Discrepancy</h3>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
+              <div>
+                <label for="f-invoiceQty" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  10. Invoice Qty <span class="text-rose-500">*</span>
+                </label>
+                <input id="f-invoiceQty" type="number" min="0" step="1" required placeholder="0" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition tabular-nums" />
+              </div>
+              <div>
+                <label for="f-receivedOkQty" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  11. Received OK Qty <span class="text-rose-500">*</span>
+                </label>
+                <input id="f-receivedOkQty" type="number" min="0" step="1" required placeholder="0" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition tabular-nums" />
+              </div>
+              <!-- Auto-calculated Diff Qty Badge -->
+              <div>
+                <span class="block text-xs font-semibold text-slate-700 mb-1.5">Auto Diff Qty (OK - Inv)</span>
+                <div id="live-diff-badge" class="w-full px-3 py-2 rounded-xl text-sm font-bold border border-slate-200 bg-slate-100 text-slate-600 flex items-center justify-between">
+                  <span id="live-diff-value" class="tabular-nums">0</span>
+                  <span id="live-diff-label" class="text-xs font-semibold">Match</span>
+                </div>
+              </div>
+              <div>
+                <label for="f-discrepancyType" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  12. Discrepancy Type <span class="text-rose-500">*</span>
+                </label>
+                <select id="f-discrepancyType" required class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition cursor-pointer">
+                  <option value="Short">Short</option>
+                  <option value="Excess">Excess</option>
+                  <option value="Damage">Damage</option>
+                  <option value="Rusty">Rusty</option>
+                  <option value="Wrong Part">Wrong Part</option>
+                  <option value="Mix-up">Mix-up</option>
+                  <option value="Documentation">Documentation</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div class="sm:col-span-2 lg:col-span-4">
+                <label for="f-remark" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  17. Remark
+                </label>
+                <textarea id="f-remark" rows="2" placeholder="Describe box condition, shortage details, seal status, or immediate corrective action..." class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition resize-y"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section D: Transport & Logistics -->
+          <div>
+            <div class="flex items-center gap-2.5 pb-2.5 mb-4 border-b border-slate-200">
+              <span class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center">D</span>
+              <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Transport &amp; Logistics</h3>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div>
+                <label for="f-transporter" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  13. Transporter <span class="text-rose-500">*</span>
+                </label>
+                <input id="f-transporter" type="text" required placeholder="e.g., VRL Logistics" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition" />
+              </div>
+              <div>
+                <label for="f-vehicleNumber" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  14. Vehicle Number <span class="text-rose-500">*</span>
+                </label>
+                <input id="f-vehicleNumber" type="text" required placeholder="e.g., UP-80-BT-4521" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition uppercase" />
+              </div>
+              <div>
+                <label for="f-lrNumber" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  15. LR Number <span class="text-rose-500">*</span>
+                </label>
+                <input id="f-lrNumber" type="text" required placeholder="e.g., LR-778120" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition" />
+              </div>
+              <div>
+                <label for="f-lrDate" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  16. LR Date <span class="text-rose-500">*</span>
+                </label>
+                <input id="f-lrDate" type="date" required class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Form Actions Footer -->
+        <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-3">
+          <button
+            type="button"
+            id="btn-cancel-form"
+            class="px-5 py-2.5 rounded-xl text-sm font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 transition cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            id="btn-submit-form"
+            class="px-6 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] shadow-sm transition cursor-pointer"
+          >
+            Save DR Case
+          </button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <!-- Full Record Details Modal -->
+  <div id="detail-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-fade-in">
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold">Full Discrepancy Report Details</h3>
+          <p id="modal-subtitle" class="text-xs text-slate-300 mt-0.5">--</p>
+        </div>
+        <button id="modal-close-btn" type="button" class="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition cursor-pointer">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div id="modal-body" class="p-6 overflow-y-auto space-y-5 text-sm">
+        <!-- Populated safely by JS -->
+      </div>
+      <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+        <button id="modal-edit-btn" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition cursor-pointer">
+          Edit Record
+        </button>
+        <button id="modal-close-footer" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 transition cursor-pointer">
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Confirmation Modal (replaces alert/confirm) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-6 animate-fade-in">
+      <div class="flex items-start gap-3">
+        <div class="p-2.5 rounded-xl bg-rose-100 text-rose-600 shrink-0">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+        </div>
+        <div>
+          <h4 id="confirm-title" class="text-base font-bold text-slate-900">Confirm Action</h4>
+          <p id="confirm-message" class="text-sm text-slate-600 mt-1">Are you sure you want to proceed?</p>
+        </div>
+      </div>
+      <div class="mt-6 flex items-center justify-end gap-2.5">
+        <button id="confirm-cancel-btn" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 transition cursor-pointer">
+          Cancel
+        </button>
+        <button id="confirm-ok-btn" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white transition cursor-pointer">
+          Confirm
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 text-center text-xs text-slate-400">
+    Receipt DR Reporting Portal • 10-Day Rolling Local Storage • Designed for SLF Operations
+  </footer>
+
+  <!-- ============================================================ -->
+  <!-- APPLICATION LOGIC (VANILLA JS)                               -->
+  <!-- ============================================================ -->
+  <script>
+    (() => {
+      'use strict';
+
+      const STORAGE_KEY = 'slf_receipt_dr_records_v1';
+      const RETENTION_DAYS = 10;
+
+      // Utility: Format Date object to YYYY-MM-DD (local time)
+      function toLocalISODate(dateObj = new Date()) {
+        const y = dateObj.getFullYear();
+        const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+        const d = String(dateObj.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      // Utility: Shift date by N days
+      function getShiftedDate(daysOffset) {
+        const d = new Date();
+        d.setHours(0, 0, 0, 0);
+        d.setDate(d.getDate() + daysOffset);
+        return toLocalISODate(d);
+      }
+
+      // Utility: Escape HTML to prevent XSS
+      function escapeHTML(value) {
+        if (value === null || value === undefined) return '';
+        return String(value)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      // Utility: Friendly display date
+      function formatDisplayDate(isoDate) {
+        if (!isoDate) return '-';
+        const parts = isoDate.split('-');
+        if (parts.length !== 3) return isoDate;
+        const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+        return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+      }
+
+      // State
+      const TODAY = toLocalISODate(new Date());
+      const MIN_RETENTION_DATE = getShiftedDate(-(RETENTION_DAYS - 1)); // 10 days inclusive including today
+      let records = [];
+      let currentModalRecordId = null;
+      let confirmCallback = null;
+
+      // DOM References
+      const els = {
+        currentDateText: document.getElementById('current-date-text'),
+        kpiDatePicker: document.getElementById('kpi-date-picker'),
+        kpiDayCount: document.getElementById('kpi-day-count'),
+        kpiTotalCount: document.getElementById('kpi-total-count'),
+        kpiRangeSubtext: document.getElementById('kpi-range-subtext'),
+        kpiOpenCount: document.getElementById('kpi-open-count'),
+        kpiOpenPct: document.getElementById('kpi-open-pct'),
+        kpiClosedCount: document.getElementById('kpi-closed-count'),
+        kpiClosedPct: document.getElementById('kpi-closed-pct'),
+        kpiDiffQty: document.getElementById('kpi-diff-qty'),
+        kpiNetDiff: document.getElementById('kpi-net-diff'),
+        tabRecordsBtn: document.getElementById('tab-records-btn'),
+        tabFormBtn: document.getElementById('tab-form-btn'),
+        tabFormLabel: document.getElementById('tab-form-label'),
+        tabBadgeCount: document.getElementById('tab-badge-count'),
+        viewRecords: document.getElementById('view-records'),
+        viewForm: document.getElementById('view-form'),
+        filterSearch: document.getElementById('filter-search'),
+        filterDate: document.getElementById('filter-date'),
+        filterStatus: document.getElementById('filter-status'),
+        filterType: document.getElementById('filter-type'),
+        btnResetFilters: document.getElementById('btn-reset-filters'),
+        toolbarDateRange: document.getElementById('toolbar-date-range'),
+        toolbarVisibleCount: document.getElementById('toolbar-visible-count'),
+        toolbarTotalCount: document.getElementById('toolbar-total-count'),
+        recordsTbody: document.getElementById('records-tbody'),
+        emptyState: document.getElementById('empty-state'),
+        btnExportCsv: document.getElementById('btn-export-csv'),
+        btnSeedSample: document.getElementById('btn-seed-sample'),
+        btnClearAll: document.getElementById('btn-clear-all'),
+        emptyAddBtn: document.getElementById('empty-add-btn'),
+        emptySeedBtn: document.getElementById('empty-seed-btn'),
+        drForm: document.getElementById('dr-form'),
+        formHeading: document.getElementById('form-heading'),
+        editModeBadge: document.getElementById('edit-mode-badge'),
+        editRecordId: document.getElementById('edit-record-id'),
+        btnCancelForm: document.getElementById('btn-cancel-form'),
+        btnSubmitForm: document.getElementById('btn-submit-form'),
+        chkSamePart: document.getElementById('chk-same-part'),
+        liveDiffBadge: document.getElementById('live-diff-badge'),
+        liveDiffValue: document.getElementById('live-diff-value'),
+        liveDiffLabel: document.getElementById('live-diff-label'),
+        // Form fields
+        fCapturedBy: document.getElementById('f-capturedBy'),
+        fPcsNumber: document.getElementById('f-pcsNumber'),
+        fVendorName: document.getElementById('f-vendorName'),
+        fStatus: document.getElementById('f-status'),
+        fInvoiceNumber: document.getElementById('f-invoiceNumber'),
+        fInvoiceDate: document.getElementById('f-invoiceDate'),
+        fInvoicePartNumber: document.getElementById('f-invoicePartNumber'),
+        fInvoicePartName: document.getElementById('f-invoicePartName'),
+        fReceivedPartNumber: document.getElementById('f-receivedPartNumber'),
+        fReceivedPartName: document.getElementById('f-receivedPartName'),
+        fInvoiceQty: document.getElementById('f-invoiceQty'),
+        fReceivedOkQty: document.getElementById('f-receivedOkQty'),
+        fDiscrepancyType: document.getElementById('f-discrepancyType'),
+        fRemark: document.getElementById('f-remark'),
+        fTransporter: document.getElementById('f-transporter'),
+        fVehicleNumber: document.getElementById('f-vehicleNumber'),
+        fLrNumber: document.getElementById('f-lrNumber'),
+        fLrDate: document.getElementById('f-lrDate'),
+        // Detail Modal
+        detailModal: document.getElementById('detail-modal'),
+        modalSubtitle: document.getElementById('modal-subtitle'),
+        modalBody: document.getElementById('modal-body'),
+        modalCloseBtn: document.getElementById('modal-close-btn'),
+        modalCloseFooter: document.getElementById('modal-close-footer'),
+        modalEditBtn: document.getElementById('modal-edit-btn'),
+        // Confirm Modal
+        confirmModal: document.getElementById('confirm-modal'),
+        confirmTitle: document.getElementById('confirm-title'),
+        confirmMessage: document.getElementById('confirm-message'),
+        confirmCancelBtn: document.getElementById('confirm-cancel-btn'),
+        confirmOkBtn: document.getElementById('confirm-ok-btn'),
+        toastContainer: document.getElementById('toast-container')
+      };
+
+      // Toast Notification Helper
+      function showToast(message, type = 'success') {
+        const colors = {
+          success: 'bg-emerald-600 text-white border-emerald-500',
+          info: 'bg-indigo-600 text-white border-indigo-500',
+          warning: 'bg-amber-500 text-white border-amber-400',
+          error: 'bg-rose-600 text-white border-rose-500'
+        };
+        const toast = document.createElement('div');
+        toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-sm font-semibold animate-fade-in ${colors[type] || colors.info}`;
+        toast.textContent = message;
+        els.toastContainer.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(8px)';
+          toast.style.transition = 'all 0.25s ease';
+          setTimeout(() => toast.remove(), 260);
+        }, 3200);
+      }
+
+      // Custom Confirmation Modal
+      function openConfirm(title, message, onConfirm) {
+        els.confirmTitle.textContent = title;
+        els.confirmMessage.textContent = message;
+        confirmCallback = onConfirm;
+        els.confirmModal.classList.remove('hidden');
+        els.confirmModal.classList.add('flex');
+      }
+
+      function closeConfirm() {
+        els.confirmModal.classList.add('hidden');
+        els.confirmModal.classList.remove('flex');
+        confirmCallback = null;
+      }
+
+      // Generate 3 realistic sample records across today & recent days
+      function buildSampleRecords() {
+        const today = TODAY;
+        const twoDaysAgo = getShiftedDate(-2);
+        const fiveDaysAgo = getShiftedDate(-5);
+        return [
+          {
+            id: 'DR-' + (Date.now() + 1),
+            recordedDate: today,
+            recordedTimestamp: new Date().toISOString(),
+            capturedBy: 'R. Sharma / T-4082',
+            pcsNumber: 'PCS-2026-1042',
+            vendorName: 'Bharat Forge Components',
+            invoiceNumber: 'BFC/26-27/8841',
+            invoiceDate: today,
+            invoicePartNumber: 'PN-4410-LH',
+            receivedPartNumber: 'PN-4410-LH',
+            invoicePartName: 'Steering Knuckle LH',
+            receivedPartName: 'Steering Knuckle LH',
+            invoiceQty: 120,
+            receivedOkQty: 112,
+            discrepancyType: 'Short',
+            transporter: 'VRL Logistics',
+            vehicleNumber: 'UP-80-BT-4521',
+            lrNumber: 'LR-992104',
+            lrDate: getShiftedDate(-1),
+            remark: '1 wooden pallet seal broken; 8 pcs found short during dock count.',
+            status: 'Open'
+          },
+          {
+            id: 'DR-' + (Date.now() + 2),
+            recordedDate: twoDaysAgo,
+            recordedTimestamp: new Date(Date.now() - 2 * 86400000).toISOString(),
+            capturedBy: 'A. Verma / T-3819',
+            pcsNumber: 'PCS-2026-1028',
+            vendorName: 'Rane Brake Linings Ltd.',
+            invoiceNumber: 'RBL-55209',
+            invoiceDate: getShiftedDate(-3),
+            invoicePartNumber: 'BR-2208-HD',
+            receivedPartNumber: 'BR-2209-MD',
+            invoicePartName: 'Front Brake Shoe HD',
+            receivedPartName: 'Front Brake Shoe MD',
+            invoiceQty: 80,
+            receivedOkQty: 80,
+            discrepancyType: 'Wrong Part',
+            transporter: 'TCI Freight',
+            vehicleNumber: 'HR-55-AK-7810',
+            lrNumber: 'LR-440291',
+            lrDate: getShiftedDate(-3),
+            remark: 'Vendor dispatched MD variant instead of HD; segregated in hold bay.',
+            status: 'Open'
+          },
+          {
+            id: 'DR-' + (Date.now() + 3),
+            recordedDate: fiveDaysAgo,
+            recordedTimestamp: new Date(Date.now() - 5 * 86400000).toISOString(),
+            capturedBy: 'S. Kulkarni / T-4190',
+            pcsNumber: 'PCS-2026-0995',
+            vendorName: 'Motherson Sumi Systems',
+            invoiceNumber: 'MSS-71402',
+            invoiceDate: getShiftedDate(-6),
+            invoicePartNumber: 'WH-9012-EV',
+            receivedPartNumber: 'WH-9012-EV',
+            invoicePartName: 'Main Chassis Wire Harness',
+            receivedPartName: 'Main Chassis Wire Harness',
+            invoiceQty: 50,
+            receivedOkQty: 54,
+            discrepancyType: 'Excess',
+            transporter: 'Safexpress',
+            vehicleNumber: 'MH-12-PQ-3319',
+            lrNumber: 'LR-618820',
+            lrDate: getShiftedDate(-6),
+            remark: '4 extra pcs received. Vendor issued supplementary invoice and case closed.',
+            status: 'Close'
+          }
+        ];
+      }
+
+      // Rolling 10-day purge & localStorage load/save
+      function purgeOldRecords(list) {
+        return list.filter(item => item.recordedDate && item.recordedDate >= MIN_RETENTION_DATE);
+      }
+
+      function saveRecords() {
+        records = purgeOldRecords(records);
+        records.sort((a, b) => (b.recordedTimestamp || '').localeCompare(a.recordedTimestamp || ''));
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+        } catch (err) {
+          showToast('Storage quota warning: could not save locally.', 'error');
+        }
+      }
+
+      function loadRecords() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) {
+            records = buildSampleRecords();
+            saveRecords();
+            return;
+          }
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            const beforeCount = parsed.length;
+            records = purgeOldRecords(parsed);
+            if (records.length < beforeCount) {
+              saveRecords();
+              showToast(`Auto-purged ${beforeCount - records.length} record(s) older than 10 days.`, 'info');
+            }
+          } else {
+            records = [];
+          }
+        } catch (err) {
+          records = buildSampleRecords();
+          saveRecords();
+        }
+      }
+
+      // Populate last 10 days dropdown in toolbar
+      function populateDateFilterDropdown() {
+        const currentVal = els.filterDate.value || 'ALL';
+        els.filterDate.innerHTML = '<option value="ALL">All 10 Days</option>';
+        for (let i = 0; i < RETENTION_DAYS; i++) {
+          const dStr = getShiftedDate(-i);
+          const opt = document.createElement('option');
+          opt.value = dStr;
+          opt.textContent = i === 0 ? `Today (${formatDisplayDate(dStr)})` : formatDisplayDate(dStr);
+          els.filterDate.appendChild(opt);
+        }
+        els.filterDate.value = Array.from(els.filterDate.options).some(o => o.value === currentVal)
+          ? currentVal
+          : 'ALL';
+      }
+
+      // Filter records helper
+      function getFilteredRecords() {
+        const query = els.filterSearch.value.trim().toLowerCase();
+        const dateFilter = els.filterDate.value;
+        const statusFilter = els.filterStatus.value;
+        const typeFilter = els.filterType.value;
+
+        return records.filter(r => {
+          if (dateFilter !== 'ALL' && r.recordedDate !== dateFilter) return false;
+          if (statusFilter !== 'ALL' && r.status !== statusFilter) return false;
+          if (typeFilter !== 'ALL' && r.discrepancyType !== typeFilter) return false;
+          if (query) {
+            const haystack = [
+              r.pcsNumber,
+              r.invoiceNumber,
+              r.vendorName,
+              r.invoicePartNumber,
+              r.receivedPartNumber,
+              r.invoicePartName,
+              r.receivedPartName,
+              r.capturedBy,
+              r.vehicleNumber,
+              r.lrNumber,
+              r.transporter,
+              r.remark
+            ].join(' ').toLowerCase();
+            if (!haystack.includes(query)) return false;
+          }
+          return true;
+        });
+      }
+
+      // Diff badge style helper
+      function getDiffBadgeClasses(diff) {
+        if (diff < 0) return 'bg-rose-50 text-rose-700 border-rose-200';
+        if (diff > 0) return 'bg-sky-50 text-sky-700 border-sky-200';
+        return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+      }
+
+      function getDiscrepancyPillClasses(type) {
+        const map = {
+          Short: 'bg-rose-50 text-rose-700 border-rose-200',
+          Excess: 'bg-sky-50 text-sky-700 border-sky-200',
+          Damage: 'bg-orange-50 text-orange-700 border-orange-200',
+          Rusty: 'bg-amber-50 text-amber-800 border-amber-200',
+          'Wrong Part': 'bg-purple-50 text-purple-700 border-purple-200',
+          'Mix-up': 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200',
+          Documentation: 'bg-slate-100 text-slate-700 border-slate-200',
+          Other: 'bg-slate-100 text-slate-600 border-slate-200'
+        };
+        return map[type] || map.Other;
+      }
+
+      // Update KPI Cards
+      function renderKPIs() {
+        const selectedDate = els.kpiDatePicker.value || TODAY;
+        const dayCases = records.filter(r => r.recordedDate === selectedDate).length;
+        const total = records.length;
+        const open = records.filter(r => r.status === 'Open').length;
+        const closed = records.filter(r => r.status === 'Close').length;
+
+        let absDiff = 0;
+        let netDiff = 0;
+        records.forEach(r => {
+          const diff = (Number(r.receivedOkQty) || 0) - (Number(r.invoiceQty) || 0);
+          absDiff += Math.abs(diff);
+          netDiff += diff;
+        });
+
+        els.kpiDayCount.textContent = dayCases;
+        els.kpiTotalCount.textContent = total;
+        els.kpiOpenCount.textContent = open;
+        els.kpiOpenPct.textContent = total ? `${Math.round((open / total) * 100)}%` : '0%';
+        els.kpiClosedCount.textContent = closed;
+        els.kpiClosedPct.textContent = total ? `${Math.round((closed / total) * 100)}%` : '0%';
+        els.kpiDiffQty.textContent = absDiff;
+        els.kpiNetDiff.textContent = `Net: ${netDiff > 0 ? '+' + netDiff : netDiff}`;
+        els.tabBadgeCount.textContent = total;
+
+        const rangeText = `${formatDisplayDate(MIN_RETENTION_DATE)} – ${formatDisplayDate(TODAY)}`;
+        els.kpiRangeSubtext.textContent = rangeText;
+        els.toolbarDateRange.textContent = rangeText;
+      }
+
+      // Render Records Table
+      function renderTable() {
+        const filtered = getFilteredRecords();
+        els.toolbarVisibleCount.textContent = filtered.length;
+        els.toolbarTotalCount.textContent = records.length;
+
+        if (filtered.length === 0) {
+          els.recordsTbody.innerHTML = '';
+          els.emptyState.classList.remove('hidden');
+          return;
+        }
+        els.emptyState.classList.add('hidden');
+
+        els.recordsTbody.innerHTML = filtered.map(r => {
+          const invQty = Number(r.invoiceQty) || 0;
+          const okQty = Number(r.receivedOkQty) || 0;
+          const diff = okQty - invQty;
+          const diffStr = diff > 0 ? `+${diff}` : String(diff);
+          const isOpen = r.status === 'Open';
+
+          return `
+            <tr class="hover:bg-slate-50/90 transition group">
+              <td class="px-4 py-3.5 whitespace-nowrap">
+                <div class="font-bold text-slate-900">${escapeHTML(r.pcsNumber)}</div>
+                <div class="text-xs text-slate-500 mt-0.5">${escapeHTML(formatDisplayDate(r.recordedDate))}</div>
+              </td>
+              <td class="px-4 py-3.5 whitespace-nowrap">
+                <div class="text-sm font-medium text-slate-800">${escapeHTML(r.capturedBy)}</div>
+                <div class="text-xs text-slate-400 mt-0.5">${escapeHTML(r.vehicleNumber)}</div>
+              </td>
+              <td class="px-4 py-3.5 min-w-[180px]">
+                <div class="font-semibold text-slate-800 truncate max-w-[200px]" title="${escapeHTML(r.vendorName)}">${escapeHTML(r.vendorName)}</div>
+                <div class="text-xs text-slate-500 mt-0.5">Inv: ${escapeHTML(r.invoiceNumber)}</div>
+              </td>
+              <td class="px-4 py-3.5 min-w-[180px]">
+                <div class="font-semibold text-slate-800">${escapeHTML(r.invoicePartNumber)}</div>
+                <div class="text-xs text-slate-500 truncate max-w-[210px]" title="${escapeHTML(r.invoicePartName)}">${escapeHTML(r.invoicePartName)}</div>
+              </td>
+              <td class="px-4 py-3.5 text-right whitespace-nowrap tabular-nums">
+                <span class="font-medium text-slate-600">${invQty}</span>
+                <span class="text-slate-300 mx-1">/</span>
+                <span class="font-bold text-slate-900">${okQty}</span>
+              </td>
+              <td class="px-4 py-3.5 text-center whitespace-nowrap">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold border tabular-nums ${getDiffBadgeClasses(diff)}">
+                  ${diffStr}
+                </span>
+              </td>
+              <td class="px-4 py-3.5 whitespace-nowrap">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${getDiscrepancyPillClasses(r.discrepancyType)}">
+                  ${escapeHTML(r.discrepancyType)}
+                </span>
+              </td>
+              <td class="px-4 py-3.5 text-center whitespace-nowrap">
+                <button
+                  type="button"
+                  data-action="toggle-status"
+                  data-id="${escapeHTML(r.id)}"
+                  title="Click to toggle Open / Close"
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border transition cursor-pointer ${
+                    isOpen
+                      ? 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'
+                      : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                  }"
+                >
+                  <span class="w-1.5 h-1.5 rounded-full ${isOpen ? 'bg-amber-500' : 'bg-emerald-500'}"></span>
+                  ${escapeHTML(r.status)}
+                </button>
+              </td>
+              <td class="px-4 py-3.5 text-right whitespace-nowrap">
+                <div class="inline-flex items-center gap-1">
+                  <button
+                    type="button"
+                    data-action="view"
+                    data-id="${escapeHTML(r.id)}"
+                    title="View All 18 Fields"
+                    class="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer"
+                  >
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    data-action="edit"
+                    data-id="${escapeHTML(r.id)}"
+                    title="Edit Record"
+                    class="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 transition cursor-pointer"
+                  >
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    data-action="delete"
+                    data-id="${escapeHTML(r.id)}"
+                    title="Delete Record"
+                    class="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                  >
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function refreshUI() {
+        renderKPIs();
+        renderTable();
+      }
+
+      // View Switching
+      function switchTab(tabName) {
+        const isRecords = tabName === 'records';
+        els.viewRecords.classList.toggle('hidden', !isRecords);
+        els.viewForm.classList.toggle('hidden', isRecords);
+
+        if (isRecords) {
+          els.tabRecordsBtn.className = 'flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition bg-white text-indigo-700 shadow-xs';
+          els.tabFormBtn.className = 'flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition text-slate-600 hover:text-slate-900 cursor-pointer';
+        } else {
+          els.tabFormBtn.className = 'flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition bg-white text-indigo-700 shadow-xs';
+          els.tabRecordsBtn.className = 'flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition text-slate-600 hover:text-slate-900 cursor-pointer';
+        }
+      }
+
+      // Form Live Diff Calculation
+      function updateLiveDiff() {
+        const inv = Number(els.fInvoiceQty.value);
+        const ok = Number(els.fReceivedOkQty.value);
+        if (els.fInvoiceQty.value === '' || els.fReceivedOkQty.value === '') {
+          els.liveDiffValue.textContent = '0';
+          els.liveDiffLabel.textContent = 'Match';
+          els.liveDiffBadge.className = 'w-full px-3 py-2 rounded-xl text-sm font-bold border border-slate-200 bg-slate-100 text-slate-600 flex items-center justify-between';
+          return;
+        }
+        const diff = ok - inv;
+        els.liveDiffValue.textContent = diff > 0 ? `+${diff}` : String(diff);
+        if (diff < 0) {
+          els.liveDiffLabel.textContent = 'Short';
+          els.liveDiffBadge.className = 'w-full px-3 py-2 rounded-xl text-sm font-bold border border-rose-200 bg-rose-50 text-rose-700 flex items-center justify-between';
+        } else if (diff > 0) {
+          els.liveDiffLabel.textContent = 'Excess';
+          els.liveDiffBadge.className = 'w-full px-3 py-2 rounded-xl text-sm font-bold border border-sky-200 bg-sky-50 text-sky-700 flex items-center justify-between';
+        } else {
+          els.liveDiffLabel.textContent = 'Exact Qty';
+          els.liveDiffBadge.className = 'w-full px-3 py-2 rounded-xl text-sm font-bold border border-emerald-200 bg-emerald-50 text-emerald-700 flex items-center justify-between';
+        }
+      }
+
+      // Auto-copy Invoice Part -> Received Part
+      function syncSamePart() {
+        if (els.chkSamePart.checked) {
+          els.fReceivedPartNumber.value = els.fInvoicePartNumber.value;
+          els.fReceivedPartName.value = els.fInvoicePartName.value;
+        }
+      }
+
+      // Reset form to New mode
+      function resetForm() {
+        els.drForm.reset();
+        els.editRecordId.value = '';
+        els.formHeading.textContent = 'Log New Receipt Discrepancy Case';
+        els.tabFormLabel.textContent = 'Log New DR Case';
+        els.btnSubmitForm.textContent = 'Save DR Case';
+        els.editModeBadge.classList.add('hidden');
+        els.fInvoiceDate.value = TODAY;
+        els.fLrDate.value = TODAY;
+        els.fStatus.value = 'Open';
+        els.chkSamePart.checked = false;
+        updateLiveDiff();
+      }
+
+      // Load existing record into form for Editing
+      function loadRecordIntoForm(id) {
+        const r = records.find(item => item.id === id);
+        if (!r) return;
+        els.editRecordId.value = r.id;
+        els.fCapturedBy.value = r.capturedBy || '';
+        els.fPcsNumber.value = r.pcsNumber || '';
+        els.fVendorName.value = r.vendorName || '';
+        els.fStatus.value = r.status || 'Open';
+        els.fInvoiceNumber.value = r.invoiceNumber || '';
+        els.fInvoiceDate.value = r.invoiceDate || TODAY;
+        els.fInvoicePartNumber.value = r.invoicePartNumber || '';
+        els.fInvoicePartName.value = r.invoicePartName || '';
+        els.fReceivedPartNumber.value = r.receivedPartNumber || '';
+        els.fReceivedPartName.value = r.receivedPartName || '';
+        els.fInvoiceQty.value = r.invoiceQty;
+        els.fReceivedOkQty.value = r.receivedOkQty;
+        els.fDiscrepancyType.value = r.discrepancyType || 'Short';
+        els.fRemark.value = r.remark || '';
+        els.fTransporter.value = r.transporter || '';
+        els.fVehicleNumber.value = r.vehicleNumber || '';
+        els.fLrNumber.value = r.lrNumber || '';
+        els.fLrDate.value = r.lrDate || TODAY;
+        els.chkSamePart.checked = (r.invoicePartNumber === r.receivedPartNumber && r.invoicePartName === r.receivedPartName);
+
+        els.formHeading.textContent = `Edit Discrepancy Case — ${r.pcsNumber}`;
+        els.tabFormLabel.textContent = 'Editing DR Case';
+        els.btnSubmitForm.textContent = 'Update DR Case';
+        els.editModeBadge.classList.remove('hidden');
+        updateLiveDiff();
+        switchTab('form');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      // Open Full Details Modal (All 18 fields)
+      function openDetailModal(id) {
+        const r = records.find(item => item.id === id);
+        if (!r) return;
+        currentModalRecordId = id;
+        const diff = (Number(r.receivedOkQty) || 0) - (Number(r.invoiceQty) || 0);
+        const diffStr = diff > 0 ? `+${diff}` : String(diff);
+
+        els.modalSubtitle.textContent = `${r.pcsNumber} • Recorded ${formatDisplayDate(r.recordedDate)} • Status: ${r.status}`;
+
+        const fieldRow = (label, value) => `
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">${escapeHTML(label)}</div>
+            <div class="text-sm font-semibold text-slate-900 mt-0.5 break-words">${escapeHTML(value || '-')}</div>
+          </div>
+        `;
+
+        els.modalBody.innerHTML = `
+          <div>
+            <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-600 mb-2">Capture &amp; Header</h4>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              ${fieldRow('1. Captured By', r.capturedBy)}
+              ${fieldRow('2. PCS Number', r.pcsNumber)}
+              ${fieldRow('3. Vendor Name', r.vendorName)}
+              ${fieldRow('18. Status', r.status)}
+            </div>
+          </div>
+          <div>
+            <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-600 mb-2">Invoice &amp; Part Details</h4>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              ${fieldRow('4. Invoice Number', r.invoiceNumber)}
+              ${fieldRow('5. Invoice Date', formatDisplayDate(r.invoiceDate))}
+              ${fieldRow('Recorded Date', formatDisplayDate(r.recordedDate))}
+              ${fieldRow('6. Invoice Part No', r.invoicePartNumber)}
+              ${fieldRow('8. Invoice Part Name', r.invoicePartName)}
+              ${fieldRow('7. Received Part No', r.receivedPartNumber)}
+              ${fieldRow('9. Received Part Name', r.receivedPartName)}
+            </div>
+          </div>
+          <div>
+            <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-600 mb-2">Quantities &amp; Discrepancy</h4>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              ${fieldRow('10. Invoice Qty', r.invoiceQty)}
+              ${fieldRow('11. Received OK Qty', r.receivedOkQty)}
+              ${fieldRow('Diff Qty (OK - Inv)', diffStr)}
+              ${fieldRow('12. Discrepancy Type', r.discrepancyType)}
+            </div>
+            <div class="mt-3">
+              ${fieldRow('17. Remark', r.remark || 'No remark provided.')}
+            </div>
+          </div>
+          <div>
+            <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-600 mb-2">Transport &amp; Logistics</h4>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              ${fieldRow('13. Transporter', r.transporter)}
+              ${fieldRow('14. Vehicle Number', r.vehicleNumber)}
+              ${fieldRow('15. LR Number', r.lrNumber)}
+              ${fieldRow('16. LR Date', formatDisplayDate(r.lrDate))}
+            </div>
+          </div>
+        `;
+
+        els.detailModal.classList.remove('hidden');
+        els.detailModal.classList.add('flex');
+      }
+
+      function closeDetailModal() {
+        els.detailModal.classList.add('hidden');
+        els.detailModal.classList.remove('flex');
+        currentModalRecordId = null;
+      }
+
+      // Export filtered records to CSV (Excel compatible)
+      function exportToCSV() {
+        const data = getFilteredRecords();
+        if (data.length === 0) {
+          showToast('No records available to export.', 'warning');
+          return;
+        }
+
+        const headers = [
+          'Recorded Date',
+          '1. Captured By',
+          '2. PCS Number',
+          '3. Vendor Name',
+          '4. Invoice Number',
+          '5. Invoice Date',
+          '6. Invoice Part Number',
+          '7. Received Part Number',
+          '8. Invoice Part Name',
+          '9. Received Part Name',
+          '10. Invoice Qty',
+          '11. Received OK Qty',
+          'Diff Qty (OK - Inv)',
+          '12. Discrepancy Type',
+          '13. Transporter',
+          '14. Vehicle Number',
+          '15. LR Number',
+          '16. LR Date',
+          '17. Remark',
+          '18. Status'
+        ];
+
+        const csvEscape = val => {
+          const s = val === null || val === undefined ? '' : String(val);
+          return `"${s.replace(/"/g, '""')}"`;
+        };
+
+        const rows = data.map(r => {
+          const diff = (Number(r.receivedOkQty) || 0) - (Number(r.invoiceQty) || 0);
+          return [
+            r.recordedDate,
+            r.capturedBy,
+            r.pcsNumber,
+            r.vendorName,
+            r.invoiceNumber,
+            r.invoiceDate,
+            r.invoicePartNumber,
+            r.receivedPartNumber,
+            r.invoicePartName,
+            r.receivedPartName,
+            r.invoiceQty,
+            r.receivedOkQty,
+            diff,
+            r.discrepancyType,
+            r.transporter,
+            r.vehicleNumber,
+            r.lrNumber,
+            r.lrDate,
+            r.remark,
+            r.status
+          ].map(csvEscape).join(',');
+        });
+
+        const csvContent = '\uFEFF' + [headers.map(csvEscape).join(','), ...rows].join('\r\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `Receipt_DR_Report_${TODAY}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        showToast(`Exported ${data.length} record(s) to CSV.`, 'success');
+      }
+
+      // Bind Events
+      function bindEvents() {
+        els.tabRecordsBtn.addEventListener('click', () => switchTab('records'));
+        els.tabFormBtn.addEventListener('click', () => {
+          if (!els.editRecordId.value) resetForm();
+          switchTab('form');
+        });
+        els.btnCancelForm.addEventListener('click', () => {
+          resetForm();
+          switchTab('records');
+        });
+
+        // KPI Date Picker
+        els.kpiDatePicker.addEventListener('change', renderKPIs);
+
+        // Filters
+        els.filterSearch.addEventListener('input', renderTable);
+        els.filterDate.addEventListener('change', renderTable);
+        els.filterStatus.addEventListener('change', renderTable);
+        els.filterType.addEventListener('change', renderTable);
+        els.btnResetFilters.addEventListener('click', () => {
+          els.filterSearch.value = '';
+          els.filterDate.value = 'ALL';
+          els.filterStatus.value = 'ALL';
+          els.filterType.value = 'ALL';
+          renderTable();
+          showToast('Filters reset.', 'info');
+        });
+
+        // Form Live Diff & Same-Part Sync
+        els.fInvoiceQty.addEventListener('input', updateLiveDiff);
+        els.fReceivedOkQty.addEventListener('input', updateLiveDiff);
+        els.chkSamePart.addEventListener('change', syncSamePart);
+        els.fInvoicePartNumber.addEventListener('input', syncSamePart);
+        els.fInvoicePartName.addEventListener('input', syncSamePart);
+
+        // Form Submit (Create or Update)
+        els.drForm.addEventListener('submit', e => {
+          e.preventDefault();
+          const editId = els.editRecordId.value;
+          const payload = {
+            capturedBy: els.fCapturedBy.value.trim(),
+            pcsNumber: els.fPcsNumber.value.trim(),
+            vendorName: els.fVendorName.value.trim(),
+            status: els.fStatus.value,
+            invoiceNumber: els.fInvoiceNumber.value.trim(),
+            invoiceDate: els.fInvoiceDate.value,
+            invoicePartNumber: els.fInvoicePartNumber.value.trim(),
+            invoicePartName: els.fInvoicePartName.value.trim(),
+            receivedPartNumber: els.fReceivedPartNumber.value.trim(),
+            receivedPartName: els.fReceivedPartName.value.trim(),
+            invoiceQty: Number(els.fInvoiceQty.value) || 0,
+            receivedOkQty: Number(els.fReceivedOkQty.value) || 0,
+            discrepancyType: els.fDiscrepancyType.value,
+            remark: els.fRemark.value.trim(),
+            transporter: els.fTransporter.value.trim(),
+            vehicleNumber: els.fVehicleNumber.value.trim().toUpperCase(),
+            lrNumber: els.fLrNumber.value.trim(),
+            lrDate: els.fLrDate.value
+          };
+
+          if (editId) {
+            const idx = records.findIndex(r => r.id === editId);
+            if (idx !== -1) {
+              records[idx] = { ...records[idx], ...payload };
+              saveRecords();
+              refreshUI();
+              resetForm();
+              switchTab('records');
+              showToast('DR Case updated successfully.', 'success');
+            }
+          } else {
+            const newRec = {
+              id: 'DR-' + Date.now(),
+              recordedDate: TODAY,
+              recordedTimestamp: new Date().toISOString(),
+              ...payload
+            };
+            records.unshift(newRec);
+            saveRecords();
+            refreshUI();
+            resetForm();
+            switchTab('records');
+            showToast('New DR Case saved to 10-day log.', 'success');
+          }
+        });
+
+        // Table Row Actions (Delegation)
+        els.recordsTbody.addEventListener('click', e => {
+          const btn = e.target.closest('button[data-action]');
+          if (!btn) return;
+          const action = btn.dataset.action;
+          const id = btn.dataset.id;
+
+          if (action === 'toggle-status') {
+            const rec = records.find(r => r.id === id);
+            if (!rec) return;
+            rec.status = rec.status === 'Open' ? 'Close' : 'Open';
+            saveRecords();
+            refreshUI();
+            showToast(`Status updated to ${rec.status}.`, 'info');
+          } else if (action === 'view') {
+            openDetailModal(id);
+          } else if (action === 'edit') {
+            loadRecordIntoForm(id);
+          } else if (action === 'delete') {
+            openConfirm('Delete Record', 'Are you sure you want to permanently delete this DR case from the 10-day log?', () => {
+              records = records.filter(r => r.id !== id);
+              saveRecords();
+              refreshUI();
+              showToast('Record deleted.', 'warning');
+            });
+          }
+        });
+
+        // Export CSV
+        els.btnExportCsv.addEventListener('click', exportToCSV);
+
+        // Seed Sample Data
+        const handleSeed = () => {
+          const samples = buildSampleRecords();
+          records = [...samples, ...records];
+          saveRecords();
+          refreshUI();
+          showToast('3 sample DR cases added.', 'success');
+        };
+        els.btnSeedSample.addEventListener('click', handleSeed);
+        els.emptySeedBtn.addEventListener('click', handleSeed);
+        els.emptyAddBtn.addEventListener('click', () => {
+          resetForm();
+          switchTab('form');
+        });
+
+        // Clear All
+        els.btnClearAll.addEventListener('click', () => {
+          if (records.length === 0) {
+            showToast('No records to clear.', 'info');
+            return;
+          }
+          openConfirm('Clear All 10-Day Records', 'This will remove all stored DR cases from your browser. Consider exporting CSV first.', () => {
+            records = [];
+            saveRecords();
+            refreshUI();
+            showToast('All records cleared.', 'warning');
+          });
+        });
+
+        // Detail Modal Controls
+        els.modalCloseBtn.addEventListener('click', closeDetailModal);
+        els.modalCloseFooter.addEventListener('click', closeDetailModal);
+        els.detailModal.addEventListener('click', e => {
+          if (e.target === els.detailModal) closeDetailModal();
+        });
+        els.modalEditBtn.addEventListener('click', () => {
+          if (!currentModalRecordId) return;
+          const id = currentModalRecordId;
+          closeDetailModal();
+          loadRecordIntoForm(id);
+        });
+
+        // Confirm Modal Controls
+        els.confirmCancelBtn.addEventListener('click', closeConfirm);
+        els.confirmOkBtn.addEventListener('click', () => {
+          if (typeof confirmCallback === 'function') confirmCallback();
+          closeConfirm();
+        });
+        els.confirmModal.addEventListener('click', e => {
+          if (e.target === els.confirmModal) closeConfirm();
+        });
+      }
+
+      // Initialize App
+      function init() {
+        els.currentDateText.textContent = formatDisplayDate(TODAY);
+        els.kpiDatePicker.value = TODAY;
+        els.kpiDatePicker.min = MIN_RETENTION_DATE;
+        els.kpiDatePicker.max = TODAY;
+        els.fInvoiceDate.value = TODAY;
+        els.fLrDate.value = TODAY;
+
+        populateDateFilterDropdown();
+        loadRecords();
+        bindEvents();
+        refreshUI();
+      }
+
+      document.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>
